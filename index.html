@@ -615,7 +615,7 @@
           <div class="chart-card chart-day wide-chart">
             <div class="chart-title">
               <div>
-                <b>Fecha de Ingreso de Órdenes</b>
+                <b id="chartDayTitleEjecutado">Fecha de Ingreso de Órdenes</b>
                 <span>Tendencia cronológica de registros concluidos</span>
               </div>
               <span class="chart-badge">Línea de tiempo</span>
@@ -689,9 +689,18 @@
           <button type="button" class="link-btn-reset" onclick="resetReportFilters('Ejecutado')">Restablecer</button>
         </div>
 
+        <!-- Selector Base de Fecha (Ingreso vs Fin) -->
+        <div class="filter-group">
+          <label for="repDateFieldEjecutado">Base de Fecha</label>
+          <select id="repDateFieldEjecutado" onchange="handleDateFieldChange('Ejecutado')">
+            <option value="fecha_inicio_date">Fecha de Ingreso (Creación)</option>
+            <option value="fecha_fin_date">Fecha de Fin (Cierre)</option>
+          </select>
+        </div>
+
         <!-- Filtro Rango de Meses (Opción 2: Selects limpios + Accesos Rápidos) -->
         <div class="filter-group">
-          <label>Filtrar por Mes / Período (Fecha Ingreso)</label>
+          <label id="repMonthLabelEjecutado">Filtrar por Mes / Período (Fecha Ingreso)</label>
           <div class="date-range-grid">
             <label class="sub-label">Desde
               <select id="repMonthFromEjecutado" onchange="handleMonthRangeChange('Ejecutado')">
@@ -714,7 +723,7 @@
 
         <!-- Filtro Rango de Fechas (Días específicos) -->
         <div class="filter-group">
-          <label>Rango de Fechas por Día (Ingreso)</label>
+          <label id="repDateLabelEjecutado">Rango de Fechas por Día (Ingreso)</label>
           <div class="date-range-grid">
             <label class="sub-label">Desde
               <input id="repDateFromEjecutado" type="date" onchange="handleExactDateChange('Ejecutado')">

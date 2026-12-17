@@ -84,3 +84,33 @@ test('filterReportRowsByDate omite órdenes sin fecha inicio cuando hay filtros 
   const all = filterReportRowsByDate(rows, {});
   assert.deepEqual(all.map(r => r.orden), ['O-Valida', 'O-SinFecha']);
 });
+
+test('filterReportRowsByDate filtra por mes y rango usando fecha_fin_date', () => {
+  const rows = [
+    { orden: 'O-1', tipo: 'Ejecutado', fecha_inicio_date: '2026-10-28', fecha_fin_date: '2026-11-05' },
+    { orden: 'O-2', tipo: 'Ejecutado', fecha_inicio_date: '2026-10-10', fecha_fin_date: '2026-10-20' },
+    { orden: 'O-3', tipo: 'Ejecutado', fecha_inicio_date: '2026-11-15', fecha_fin_date: '2026-12-02' },
+    { orden: 'O-4', tipo: 'Ejecutado', fecha_inicio_date: '2026-11-20', fecha_fin_date: '' }
+  ];
+
+  const novFin = filterReportRowsByDate(rows, { month: '2026-11', dateField: 'fecha_fin_date' });
+  assert.deepEqual(novFin.map(r => r.orden), ['O-1']);
+
+  const rangeMesesFin = filterReportRowsByDate(rows, {
+    monthFrom: '2026-11',
+    monthTo: '2026-12',
+    dateField: 'fecha_fin_date'
+  });
+  assert.deepEqual(rangeMesesFin.map(r => r.orden), ['O-1', 'O-3']);
+
+  const rangeDiasFin = filterReportRowsByDate(rows, {
+    dateFrom: '2026-11-01',
+    dateTo: '2026-12-05',
+    dateField: 'fecha_fin_date'
+  });
+  assert.deepEqual(rangeDiasFin.map(r => r.orden), ['O-1', 'O-3']);
+
+  // Sin filtros activos conserva todas, incluida la que no tiene fecha_fin_date
+  const all = filterReportRowsByDate(rows, { dateField: 'fecha_fin_date' });
+  assert.deepEqual(all.map(r => r.orden), ['O-1', 'O-2', 'O-3', 'O-4']);
+});

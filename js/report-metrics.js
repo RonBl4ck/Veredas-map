@@ -40,14 +40,15 @@ export function calculateContractorAvgDays(rows) {
 
 /**
  * Filters rows by exact dates (dateFrom/dateTo) and month / month range (month, monthFrom/monthTo)
- * based on fecha_inicio_date (Fecha de Ingreso).
+ * based on the selected date field (fecha_inicio_date or fecha_fin_date).
  */
 export function filterReportRowsByDate(rows, filters = {}) {
-  const { dateFrom = '', dateTo = '', month = '', monthFrom = '', monthTo = '' } = filters;
+  const { dateFrom = '', dateTo = '', month = '', monthFrom = '', monthTo = '', dateField = 'fecha_inicio_date' } = filters;
+  const targetKey = dateField === 'fecha_fin_date' ? 'fecha_fin_date' : 'fecha_inicio_date';
   const hasAnyDateFilter = Boolean(dateFrom || dateTo || month || monthFrom || monthTo);
 
   return rows.filter((r) => {
-    const targetDate = r.fecha_inicio_date;
+    const targetDate = r[targetKey];
     if (hasAnyDateFilter && !targetDate) return false;
 
     // Rango de fechas por día

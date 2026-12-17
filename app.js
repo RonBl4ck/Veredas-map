@@ -60,7 +60,7 @@ const reportState = {
     pageSize: 25,
     search: '',
     sort: { column: 'idx', direction: 'asc' },
-    filters: { company: '', tension: '', district: '', interval: '', dateFrom: '', dateTo: '', month: '', monthFrom: '', monthTo: '' }
+    filters: { company: '', tension: '', district: '', interval: '', dateFrom: '', dateTo: '', month: '', monthFrom: '', monthTo: '', dateField: 'fecha_inicio_date' }
   }
 };
 
@@ -1194,34 +1194,66 @@ function populateReportFilters(tipo) {
   fill(`repFilterDistrict${tipo}`, districts);
 
   if (tipo === 'Ejecutado') {
-    const monthFromSelect = $(`repMonthFrom${tipo}`);
-    const monthToSelect = $(`repMonthTo${tipo}`);
+    const dateField = reportState.Ejecutado.filters.dateField || 'fecha_inicio_date';
+    populateEjecutadoMonths(rows, dateField);
+    updateEjecutadoDateLabels(dateField);
+  }
+}
 
-    if (monthFromSelect || monthToSelect) {
-      const months = [...new Set(
-        rows.map(r => r.fecha_inicio_date ? r.fecha_inicio_date.slice(0, 7) : '').filter(Boolean)
-      )].sort().reverse();
+function populateEjecutadoMonths(rows, dateField = 'fecha_inicio_date') {
+  const monthFromSelect = $('repMonthFromEjecutado');
+  const monthToSelect = $('repMonthToEjecutado');
+  if (!monthFromSelect && !monthToSelect) return;
 
-      const monthNames = [
-        'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-        'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-      ];
+  const prevFrom = monthFromSelect?.value || '';
+  const prevTo = monthToSelect?.value || '';
 
-      const formatMonth = (ym) => {
-        const [y, m] = ym.split('-');
-        const idx = parseInt(m, 10) - 1;
-        return `${monthNames[idx] || m} ${y}`;
-      };
+  const months = [...new Set(
+    rows.map(r => r[dateField] ? r[dateField].slice(0, 7) : '').filter(Boolean)
+  )].sort().reverse();
 
-      const optionsHtml = months.map(m => `<option value="${m}">${formatMonth(m)}</option>`).join('');
+  const monthNames = [
+    'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
+    'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
+  ];
 
-      if (monthFromSelect) {
-        monthFromSelect.innerHTML = '<option value="">Inicio</option>' + optionsHtml;
-      }
-      if (monthToSelect) {
-        monthToSelect.innerHTML = '<option value="">Fin</option>' + optionsHtml;
-      }
-    }
+  const formatMonth = (ym) => {
+    const [y, m] = ym.split('-');
+    const idx = parseInt(m, 10) - 1;
+    return `${monthNames[idx] || m} ${y}`;
+  };
+
+  const optionsHtml = months.map(m => `<option value="${m}">${formatMonth(m)}</option>`).join('');
+
+  if (monthFromSelect) {
+    monthFromSelect.innerHTML = '<option value="">Inicio</option>' + optionsHtml;
+    monthFromSelect.value = months.includes(prevFrom) ? prevFrom : '';
+  }
+  if (monthToSelect) {
+    monthToSelect.innerHTML = '<option value="">Fin</option>' + optionsHtml;
+    monthToSelect.value = months.includes(prevTo) ? prevTo : '';
+  }
+}
+
+function updateEjecutadoDateLabels(dateField = 'fecha_inicio_date') {
+  const isFin = dateField === 'fecha_fin_date';
+  const monthLabel = $('repMonthLabelEjecutado');
+  if (monthLabel) {
+    monthLabel.textContent = isFin
+      ? 'Filtrar por Mes / Período (Fecha Fin)'
+      : 'Filtrar por Mes / Período (Fecha Ingreso)';
+  }
+  const dateLabel = $('repDateLabelEjecutado');
+  if (dateLabel) {
+    dateLabel.textContent = isFin
+      ? 'Rango de Fechas por Día (Fecha Fin)'
+      : 'Rango de Fechas por Día (Ingreso)';
+  }
+  const chartTitle = $('chartDayTitleEjecutado');
+  if (chartTitle) {
+    chartTitle.textContent = isFin
+      ? 'Fecha de Fin / Cierre de Órdenes'
+      : 'Fecha de Ingreso de Órdenes';
   }
 }
 
@@ -1248,8 +1280,11 @@ function getFilteredReportRows(tipo) {
       if (slaInfo.status !== sla) return false;
     }
 
-    // Filtro de Rango de Fechas / Meses (basado en fecha_inicio_date)
-    const targetDate = r.fecha_inicio_date;
+    // Filtro de Rango de Fechas / Meses (según base de fecha seleccionada)
+    const dateField = tipo === 'Ejecutado' && state.filters.dateField === 'fecha_fin_date'
+      ? 'fecha_fin_date'
+      : 'fecha_inicio_date';
+    const targetDate = r[dateField];
     const hasAnyDateFilter = Boolean(dateFrom || dateTo || month || monthFrom || monthTo);
     if (hasAnyDateFilter && !targetDate) return false;
 
@@ -1414,8 +1449,11 @@ function updateReportView(tipo) {
   renderChartInstance(`chartDistrict${tipo}`, 'bar', distCounts.map(x => x[0]), distCounts.map(x => x[1]), { indexAxis: 'y' });
 
   // Día (Línea de evolución)
-  const dayCounts = countBy('dia_key');
+  const isFechaFin = tipo === 'Ejecutado' && state.filters.dateField === 'fecha_fin_date';
+  const dayCounts = countBy(isFechaFin ? 'fecha_fin_date' : 'dia_key');
   delete dayCounts['Sin fecha'];
+  delete dayCounts['Sin dato'];
+  delete dayCounts[''];
   const sortedDays = Object.entries(dayCounts).sort((a, b) => a[0].localeCompare(b[0]));
   renderChartInstance(
     `chartDay${tipo}`,
@@ -1544,6 +1582,11 @@ function applyReportFilters(tipo) {
   state.filters.dateTo = $(`repDateTo${tipo}`)?.value || '';
   state.filters.monthFrom = $(`repMonthFrom${tipo}`)?.value || '';
   state.filters.monthTo = $(`repMonthTo${tipo}`)?.value || '';
+  if (tipo === 'Ejecutado') {
+    state.filters.dateField = $('repDateFieldEjecutado')?.value === 'fecha_fin_date'
+      ? 'fecha_fin_date'
+      : 'fecha_inicio_date';
+  }
   state.page = 1;
   updateReportView(tipo);
 }
@@ -1562,6 +1605,11 @@ function resetReportFilters(tipo) {
     if (filterSubtipo) filterSubtipo.value = '';
     $('cardOrmPendiente')?.classList.remove('active-filter');
   }
+  if (tipo === 'Ejecutado') {
+    if ($('repDateFieldEjecutado')) $('repDateFieldEjecutado').value = 'fecha_inicio_date';
+    updateEjecutadoDateLabels('fecha_inicio_date');
+    populateEjecutadoMonths(allRows.filter(r => r.tipo === 'Ejecutado'), 'fecha_inicio_date');
+  }
   if ($(`repDateFrom${tipo}`)) $(`repDateFrom${tipo}`).value = '';
   if ($(`repDateTo${tipo}`)) $(`repDateTo${tipo}`).value = '';
   if ($(`repMonthFrom${tipo}`)) $(`repMonthFrom${tipo}`).value = '';
@@ -1571,9 +1619,24 @@ function resetReportFilters(tipo) {
   updateMonthChipsActive(tipo, '');
 
   state.search = '';
-  state.filters = { company: '', tension: '', district: '', interval: '', sla: '', subtipo: '', dateFrom: '', dateTo: '', monthFrom: '', monthTo: '' };
+  state.filters = tipo === 'Ejecutado'
+    ? { company: '', tension: '', district: '', interval: '', dateFrom: '', dateTo: '', month: '', monthFrom: '', monthTo: '', dateField: 'fecha_inicio_date' }
+    : { company: '', tension: '', district: '', interval: '', sla: '', subtipo: '', dateFrom: '', dateTo: '', monthFrom: '', monthTo: '' };
   state.page = 1;
   updateReportView(tipo);
+}
+
+function handleDateFieldChange(tipo) {
+  const dateField = $(`repDateField${tipo}`)?.value === 'fecha_fin_date'
+    ? 'fecha_fin_date'
+    : 'fecha_inicio_date';
+  reportState[tipo].filters.dateField = dateField;
+  if (tipo === 'Ejecutado') {
+    updateEjecutadoDateLabels(dateField);
+    populateEjecutadoMonths(allRows.filter(r => r.tipo === 'Ejecutado'), dateField);
+  }
+  updateMonthChipsActive(tipo, '');
+  applyReportFilters(tipo);
 }
 
 function handleMonthRangeChange(tipo) {
@@ -1607,7 +1670,9 @@ function applyMonthPreset(tipo, preset) {
   if (dateToEl) dateToEl.value = '';
 
   const rows = allRows.filter(r => r.tipo === tipo);
-  const targetDateKey = 'fecha_inicio_date';
+  const targetDateKey = tipo === 'Ejecutado' && reportState[tipo]?.filters?.dateField === 'fecha_fin_date'
+    ? 'fecha_fin_date'
+    : 'fecha_inicio_date';
   const availableMonths = [...new Set(
     rows.map(r => r[targetDateKey] ? r[targetDateKey].slice(0, 7) : '').filter(Boolean)
   )].sort();
@@ -2142,6 +2207,7 @@ Object.assign(window, {
   downloadCurrentTable,
   downloadObrasTable,
   filterRecords,
+  handleDateFieldChange,
   handleExactDateChange,
   handleMonthRangeChange,
   handleObrasSort,
